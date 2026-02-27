@@ -1,0 +1,192 @@
+@import url('https://fonts.googleapis.com/css2?family=Syne:wght@400;500;600;700;800&family=DM+Sans:ital,opsz,wght@0,9..40,300;0,9..40,400;0,9..40,500;0,9..40,600;1,9..40,400&family=JetBrains+Mono:wght@400;500&display=swap');
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  :root {
+    /* Yada Palette */
+    --yada-obsidian: 15 15 15;
+    --yada-ink: 26 26 46;
+    --yada-slate: 45 45 68;
+    --yada-mist: 107 114 128;
+    --yada-cloud: 229 231 235;
+    --yada-snow: 249 249 249;
+    --yada-pure: 255 255 255;
+
+    /* Accent */
+    --yada-lime: 200 241 53;
+    --yada-lime-dark: 160 193 42;
+
+    /* Semantic */
+    --yada-success: 34 197 94;
+    --yada-warning: 245 158 11;
+    --yada-error: 239 68 68;
+    --yada-info: 59 130 246;
+
+    /* shadcn compatibility */
+    --background: var(--yada-snow);
+    --foreground: var(--yada-obsidian);
+    --card: var(--yada-pure);
+    --card-foreground: var(--yada-obsidian);
+    --popover: var(--yada-pure);
+    --popover-foreground: var(--yada-obsidian);
+    --primary: var(--yada-obsidian);
+    --primary-foreground: var(--yada-snow);
+    --secondary: var(--yada-cloud);
+    --secondary-foreground: var(--yada-ink);
+    --muted: var(--yada-cloud);
+    --muted-foreground: var(--yada-mist);
+    --accent: var(--yada-lime);
+    --accent-foreground: var(--yada-obsidian);
+    --destructive: var(--yada-error);
+    --destructive-foreground: var(--yada-pure);
+    --border: 229 231 235;
+    --input: 229 231 235;
+    --ring: var(--yada-lime);
+    --radius: 0.75rem;
+  }
+
+  .dark {
+    --background: var(--yada-obsidian);
+    --foreground: var(--yada-snow);
+    --card: var(--yada-ink);
+    --card-foreground: var(--yada-snow);
+    --border: 45 45 68;
+    --input: 45 45 68;
+    --muted: var(--yada-slate);
+    --muted-foreground: var(--yada-mist);
+  }
+
+  * {
+    @apply border-border;
+    box-sizing: border-box;
+  }
+
+  body {
+    @apply bg-background text-foreground;
+    font-family: 'DM Sans', sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1, h2, h3, h4, h5, h6 {
+    font-family: 'Syne', sans-serif;
+    font-weight: 700;
+  }
+
+  .font-display {
+    font-family: 'Syne', sans-serif;
+  }
+
+  .font-mono {
+    font-family: 'JetBrains Mono', monospace;
+  }
+}
+
+@layer components {
+  /* Yada Card */
+  .yada-card {
+    @apply bg-white border border-gray-100 rounded-2xl shadow-sm hover:shadow-md transition-shadow;
+  }
+
+  /* Yada Badge stati */
+  .badge-draft { @apply bg-gray-100 text-gray-700 border border-gray-200; }
+  .badge-sent { @apply bg-blue-50 text-blue-700 border border-blue-200; }
+  .badge-accepted { @apply bg-green-50 text-green-700 border border-green-200; }
+  .badge-rejected { @apply bg-red-50 text-red-700 border border-red-200; }
+  .badge-expired { @apply bg-amber-50 text-amber-700 border border-amber-200; }
+
+  /* Lime accent button */
+  .btn-lime {
+    @apply bg-[#C8F135] text-[#0F0F0F] hover:bg-[#B8E125] font-semibold rounded-xl 
+           px-5 py-2.5 transition-all hover:shadow-[0_0_20px_rgba(200,241,53,0.4)] 
+           active:scale-[0.98] select-none;
+  }
+
+  /* Ghost button */
+  .btn-ghost {
+    @apply bg-transparent border border-gray-200 text-gray-700 hover:bg-gray-50 
+           font-medium rounded-xl px-5 py-2.5 transition-all;
+  }
+
+  /* Stepper dot */
+  .step-dot {
+    @apply w-8 h-8 rounded-full flex items-center justify-center text-sm font-bold 
+           font-display transition-all;
+  }
+  .step-dot-active {
+    @apply bg-[#C8F135] text-[#0F0F0F] shadow-[0_0_12px_rgba(200,241,53,0.5)];
+  }
+  .step-dot-done {
+    @apply bg-[#0F0F0F] text-white;
+  }
+  .step-dot-idle {
+    @apply bg-gray-100 text-gray-400;
+  }
+
+  /* Package card selezionabile */
+  .package-card {
+    @apply border-2 border-gray-200 rounded-2xl p-5 cursor-pointer transition-all 
+           hover:border-[#C8F135] hover:shadow-[0_0_0_3px_rgba(200,241,53,0.15)];
+  }
+  .package-card-selected {
+    @apply border-[#C8F135] bg-[rgba(200,241,53,0.06)] shadow-[0_0_0_3px_rgba(200,241,53,0.2)];
+  }
+
+  /* Price table */
+  .price-row {
+    @apply flex items-center justify-between py-2 border-b border-gray-50 last:border-0;
+  }
+  .price-total {
+    @apply font-display font-bold text-xl text-[#0F0F0F];
+  }
+
+  /* Sidebar */
+  .sidebar-link {
+    @apply flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium text-gray-600 
+           hover:bg-gray-100 hover:text-gray-900 transition-all;
+  }
+  .sidebar-link-active {
+    @apply bg-[#0F0F0F] text-[#C8F135] hover:bg-[#0F0F0F] hover:text-[#C8F135];
+  }
+
+  /* AI Panel gradient */
+  .ai-panel {
+    @apply bg-gradient-to-b from-[#1A1A2E] to-[#0F0F0F] text-white rounded-2xl p-5;
+  }
+
+  /* Empty state */
+  .empty-state {
+    @apply flex flex-col items-center justify-center py-16 text-center;
+  }
+
+  /* Skeleton */
+  .skeleton {
+    @apply animate-pulse bg-gray-200 rounded-lg;
+  }
+}
+
+@layer utilities {
+  .text-lime { color: #C8F135; }
+  .bg-lime { background-color: #C8F135; }
+  .border-lime { border-color: #C8F135; }
+
+  /* Scrollbar sottile */
+  .scrollbar-thin::-webkit-scrollbar { width: 4px; }
+  .scrollbar-thin::-webkit-scrollbar-track { background: transparent; }
+  .scrollbar-thin::-webkit-scrollbar-thumb { background: #E5E7EB; border-radius: 999px; }
+
+  /* Grid auto-fill cards */
+  .grid-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+    gap: 1rem;
+  }
+}
+
+/* PDF-specific styles */
+@media print {
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+}

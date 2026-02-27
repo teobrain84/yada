@@ -1,0 +1,544 @@
+// Yada Factory — Motore Preventivi AI
+// Prisma Schema v1.0
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ============================================================
+// MULTI-TENANT: ORGANIZATION / WORKSPACE
+// ============================================================
+
+model Organization {
+  id          String   @id @default(cuid())
+  name        String
+  slug        String   @unique
+  logoUrl     String?
+  primaryColor String  @default("#C8F135")
+  vatRate     Float    @default(22) // IVA default %
+  currency    String   @default("EUR")
+  defaultPaymentTerms String @default("50% acconto, 50% saldo")
+  legalFooter String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  deletedAt   DateTime?
+
+  users       User[]
+  clients     Client[]
+  services    Service[]
+  packages    Package[]
+  quotes      Quote[]
+  pdfTemplates PdfTemplate[]
+  legalClauses LegalClause[]
+  auditLogs   AuditLog[]
+  pricingRules PricingRule[]
+
+  @@index([slug])
+}
+
+// ============================================================
+// AUTH: USERS + ROLES
+// ============================================================
+
+enum Role {
+  ADMIN
+  SALES
+  VIEWER
+}
+
+model User {
+  id             String   @id @default(cuid())
+  email          String
+  name           String?
+  avatarUrl      String?
+  hashedPassword String?
+  role           Role     @default(SALES)
+  isActive       Boolean  @default(true)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+  deletedAt      DateTime?
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  quotes         Quote[]
+  auditLogs      AuditLog[]
+  emailLogs      EmailLog[]
+
+  @@unique([email, organizationId])
+  @@index([organizationId])
+}
+
+// ============================================================
+// CLIENTS
+// ============================================================
+
+model Client {
+  id           String   @id @default(cuid())
+  companyName  String
+  contactName  String?
+  email        String?
+  phone        String?
+  vatNumber    String?
+  fiscalCode   String?
+  address      String?
+  city         String?
+  province     String?
+  zip          String?
+  country      String   @default("IT")
+  notes        String?
+  tags         String[] @default([])
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+  deletedAt    DateTime?
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  projects     Project[]
+  quotes       Quote[]
+
+  @@index([organizationId])
+  @@index([email])
+}
+
+// ============================================================
+// PROJECTS
+// ============================================================
+
+model Project {
+  id          String   @id @default(cuid())
+  name        String
+  objective   String?
+  target      String?
+  markets     String[] @default(["IT"])
+  deadline    DateTime?
+  notes       String?
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  clientId    String
+  client      Client   @relation(fields: [clientId], references: [id])
+
+  quotes      Quote[]
+
+  @@index([clientId])
+}
+
+// ============================================================
+// SERVICE CATALOG (LISTINO)
+// ============================================================
+
+enum ServiceUnit {
+  PROJECT     // a progetto (flat)
+  PAGE        // a pagina
+  DAY         // al giorno
+  CONTENT     // a contenuto/post
+  MONTH       // al mese
+  PIECE       // al pezzo (volantino, catalogo...)
+  HOUR        // all'ora
+}
+
+enum ServiceCategory {
+  WEB
+  SOCIAL
+  PHOTO
+  VIDEO
+  PRINT
+  ADV
+  CONSULTING
+  ADDON
+}
+
+model Service {
+  id              String          @id @default(cuid())
+  name            String
+  internalCode    String?         // codice interno
+  category        ServiceCategory
+  description     String?
+  unit            ServiceUnit
+  basePrice       Float
+  minPrice        Float?
+  maxPrice        Float?
+  estimatedDays   Int?
+  isActive        Boolean         @default(true)
+  tags            String[]        @default([])
+  languages       String[]        @default(["IT"])
+  dependsOn       String[]        @default([]) // IDs di servizi richiesti
+  metadata        Json?           // campi extra flessibili
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+
+  pricingRules    PricingRule[]
+  packageItems    PackageItem[]
+  quoteLineItems  QuoteLineItem[]
+
+  @@index([organizationId, category])
+  @@index([organizationId, isActive])
+}
+
+// ============================================================
+// PRICING RULES
+// ============================================================
+
+enum PricingRuleType {
+  FORMULA         // formula matematica applicata
+  MULTIPLIER      // moltiplicatore su prezzo base
+  FIXED_DISCOUNT  // sconto fisso €
+  PERCENT_DISCOUNT // sconto %
+  ADDON_FEE       // fee aggiuntiva
+  MINIMUM         // prezzo minimo
+  ROUNDING        // arrotondamento
+}
+
+model PricingRule {
+  id          String          @id @default(cuid())
+  name        String
+  type        PricingRuleType
+  // formula: es. "base + (pages * 80) + (languages - 1) * 200"
+  formula     String?
+  // moltiplicatore: es. 1.3 per urgenza
+  multiplier  Float?
+  // valore fisso per discount/fee
+  fixedValue  Float?
+  // % per discount
+  percentValue Float?
+  // condizioni di applicazione (JSON)
+  conditions  Json?           // es. { "urgency": true } o { "pages": ">10" }
+  priority    Int             @default(0)
+  isActive    Boolean         @default(true)
+  createdAt   DateTime        @default(now())
+  updatedAt   DateTime        @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  serviceId   String?
+  service     Service?     @relation(fields: [serviceId], references: [id])
+
+  @@index([organizationId])
+  @@index([serviceId])
+}
+
+// ============================================================
+// PACKAGES (BUNDLE)
+// ============================================================
+
+enum PackageCategory {
+  LANDING
+  WEBSITE
+  SOCIAL
+  PHOTO
+  VIDEO
+  PRINT_CATALOG
+  PRINT_FLYER
+  CUSTOM
+}
+
+model Package {
+  id              String          @id @default(cuid())
+  name            String
+  slug            String
+  category        PackageCategory
+  description     String?
+  tier            String?         // "base" | "pro" | "premium"
+  isActive        Boolean         @default(true)
+  isTemplate      Boolean         @default(false)
+  sortOrder       Int             @default(0)
+  // variabili configurabili del pacchetto (schema JSON)
+  variableSchema  Json?           // es. { "pages": { "type": "number", "min": 1, "default": 5 } }
+  // sconto bundle % applicato al totale dei servizi inclusi
+  bundleDiscount  Float           @default(0)
+  metadata        Json?
+  createdAt       DateTime        @default(now())
+  updatedAt       DateTime        @updatedAt
+  deletedAt       DateTime?
+
+  organizationId  String
+  organization    Organization    @relation(fields: [organizationId], references: [id])
+
+  items           PackageItem[]
+  quotePackages   QuotePackage[]
+
+  @@unique([organizationId, slug])
+  @@index([organizationId, category])
+}
+
+model PackageItem {
+  id          String  @id @default(cuid())
+  isOptional  Boolean @default(false)
+  isIncluded  Boolean @default(true)  // incluso nel prezzo bundle
+  quantity    Float   @default(1)
+  quantityFormula String? // es. "pages * 0.5"
+  notes       String?
+
+  packageId   String
+  package     Package @relation(fields: [packageId], references: [id], onDelete: Cascade)
+
+  serviceId   String
+  service     Service @relation(fields: [serviceId], references: [id])
+
+  @@index([packageId])
+}
+
+// ============================================================
+// QUOTES (PREVENTIVI)
+// ============================================================
+
+enum QuoteStatus {
+  DRAFT
+  SENT
+  ACCEPTED
+  REJECTED
+  EXPIRED
+  ARCHIVED
+}
+
+model Quote {
+  id              String      @id @default(cuid())
+  number          String      // es. "YAD-2024-0042"
+  title           String
+  status          QuoteStatus @default(DRAFT)
+  currentVersion  Int         @default(1)
+  
+  // Calcolo prezzi
+  subtotal        Float       @default(0)
+  discountAmount  Float       @default(0)
+  discountPercent Float       @default(0)
+  urgencyMultiplier Float     @default(1)
+  managementFee   Float       @default(0)   // fee gestione €
+  managementFeePercent Float  @default(0)   // fee gestione %
+  vatRate         Float       @default(22)
+  vatAmount       Float       @default(0)
+  total           Float       @default(0)
+  
+  // Testi AI-assisted
+  introText       String?     // testo introduttivo
+  scopeOfWork     String?     // scope of work
+  timelineText    String?     // timeline narrativa
+  paymentTerms    String?
+  validUntil      DateTime?
+  
+  // Metadati extra
+  notes           String?
+  internalNotes   String?
+  metadata        Json?
+  
+  createdAt       DateTime    @default(now())
+  updatedAt       DateTime    @updatedAt
+  deletedAt       DateTime?
+  sentAt          DateTime?
+  acceptedAt      DateTime?
+  rejectedAt      DateTime?
+
+  organizationId  String
+  organization    Organization @relation(fields: [organizationId], references: [id])
+
+  clientId        String
+  client          Client       @relation(fields: [clientId], references: [id])
+
+  projectId       String?
+  project         Project?     @relation(fields: [projectId], references: [id])
+
+  createdById     String
+  createdBy       User         @relation(fields: [createdById], references: [id])
+
+  lineItems       QuoteLineItem[]
+  packages        QuotePackage[]
+  variables       QuoteVariable[]
+  versions        QuoteVersion[]
+  emailLogs       EmailLog[]
+  legalClauses    QuoteLegalClause[]
+
+  @@index([organizationId, status])
+  @@index([clientId])
+  @@index([number])
+}
+
+model QuotePackage {
+  id            String  @id @default(cuid())
+  sortOrder     Int     @default(0)
+  // variabili configurate per questo pacchetto in questo preventivo
+  configuredVariables Json? // es. { "pages": 8, "languages": 2 }
+  computedPrice Float   @default(0)
+  notes         String?
+
+  quoteId       String
+  quote         Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  packageId     String
+  package       Package @relation(fields: [packageId], references: [id])
+
+  lineItems     QuoteLineItem[]
+
+  @@index([quoteId])
+}
+
+model QuoteLineItem {
+  id            String  @id @default(cuid())
+  name          String
+  description   String?
+  unit          String?
+  quantity      Float   @default(1)
+  unitPrice     Float
+  computedPrice Float
+  // formula usata per il calcolo (tracciabilità)
+  priceFormula  String?
+  isOptional    Boolean @default(false)
+  isIncluded    Boolean @default(true)
+  sortOrder     Int     @default(0)
+  notes         String?
+
+  quoteId       String
+  quote         Quote   @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  quotePackageId String?
+  quotePackage   QuotePackage? @relation(fields: [quotePackageId], references: [id])
+
+  serviceId     String?
+  service       Service?  @relation(fields: [serviceId], references: [id])
+
+  @@index([quoteId])
+}
+
+model QuoteVariable {
+  id      String @id @default(cuid())
+  key     String
+  value   Json   // può essere number, string, boolean, array
+  label   String?
+
+  quoteId String
+  quote   Quote  @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@unique([quoteId, key])
+  @@index([quoteId])
+}
+
+// ============================================================
+// VERSIONING + AUDIT
+// ============================================================
+
+model QuoteVersion {
+  id          String   @id @default(cuid())
+  version     Int
+  // snapshot completo del preventivo al momento della versione
+  snapshot    Json
+  changeNote  String?
+  createdAt   DateTime @default(now())
+
+  quoteId     String
+  quote       Quote    @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  @@index([quoteId, version])
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  action     String   // es. "QUOTE_CREATED", "QUOTE_SENT", "SERVICE_UPDATED"
+  entityType String   // es. "Quote", "Service"
+  entityId   String
+  before     Json?
+  after      Json?
+  metadata   Json?
+  ipAddress  String?
+  userAgent  String?
+  createdAt  DateTime @default(now())
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id])
+
+  @@index([organizationId, createdAt])
+  @@index([entityType, entityId])
+  @@index([userId])
+}
+
+// ============================================================
+// PDF TEMPLATE + LEGAL CLAUSES
+// ============================================================
+
+model PdfTemplate {
+  id          String  @id @default(cuid())
+  name        String
+  isDefault   Boolean @default(false)
+  // configurazione template (colori, logo, layout)
+  config      Json
+  cssOverride String? // CSS custom per override stili
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  @@index([organizationId])
+}
+
+model LegalClause {
+  id        String  @id @default(cuid())
+  title     String
+  content   String  @db.Text
+  category  String? // es. "pagamenti", "proprietà", "revisioni"
+  isDefault Boolean @default(false)
+  sortOrder Int     @default(0)
+  isActive  Boolean @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  organizationId String
+  organization   Organization @relation(fields: [organizationId], references: [id])
+
+  quoteLinks QuoteLegalClause[]
+
+  @@index([organizationId])
+}
+
+model QuoteLegalClause {
+  id      String @id @default(cuid())
+  // testo può essere modificato per il preventivo specifico
+  customContent String? @db.Text
+  sortOrder Int @default(0)
+
+  quoteId String
+  quote   Quote       @relation(fields: [quoteId], references: [id], onDelete: Cascade)
+
+  clauseId String
+  clause   LegalClause @relation(fields: [clauseId], references: [id])
+
+  @@unique([quoteId, clauseId])
+}
+
+// ============================================================
+// EMAIL LOG
+// ============================================================
+
+model EmailLog {
+  id          String   @id @default(cuid())
+  to          String
+  subject     String
+  body        String?  @db.Text
+  status      String   @default("PENDING") // PENDING | SENT | FAILED
+  provider    String?
+  messageId   String?
+  error       String?
+  sentAt      DateTime?
+  createdAt   DateTime @default(now())
+
+  quoteId     String?
+  quote       Quote?   @relation(fields: [quoteId], references: [id])
+
+  sentById    String?
+  sentBy      User?    @relation(fields: [sentById], references: [id])
+
+  @@index([quoteId])
+}
